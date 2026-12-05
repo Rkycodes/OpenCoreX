@@ -1,0 +1,95 @@
+{
+  "entry_points": {
+    "activation-retaining": "0x122c",
+    "weight-retaining": "0x12a4",
+    "weight-retaining-direct": "0x12a4"
+  },
+  "images": {
+    "activation-retaining": {
+      "original": "fe756ae884db616ec057d7c3b64651987ecd90bcdd89df09ba1541ae100435d5",
+      "replay": "f66cdef2db5a08137988f105d7af4dbb182c8739171e9eab1d74878f39c2c375"
+    },
+    "weight-retaining": {
+      "original": "7f26239d92b8ff6d3d27ded00bd59d2cd13cfff9a29e412463e85036630947eb",
+      "replay": "05d54cf76742bbe40bb0c3b51a05f49813607f1a663699d82f3927a493d24b8b"
+    },
+    "weight-retaining-direct": {
+      "original": "c187af25f81ba8aa00b03308cf5ddd3f2ce70f395caf948470ee5239bdc3e86b",
+      "replay": "dd59f16a0111cd9a4bdcbf674866759ee381a536700724ee70559fb1e97f2a85"
+    }
+  },
+  "oracles": {
+    "raw.hex": "1b44fb6f9ede9019d6037e4085202b79f599f4762016f05dae32ca07c6df28a2",
+    "patches.hex": "55ae41df46bf1600b16aa8f8140ba41a495bc524b503e572e89dc9196976665f",
+    "partials.hex": "0dd8b5b5da7edf8b393818081f6ba5b7abc3a44799e61dfb2f98e33b47514baf"
+  },
+  "operands": {
+    "input": "9fa703c4a3c4512c27309a04d818371c2415e94e4f21b9eea85b8b48032494b6",
+    "weights": "972ea42520d5a515d9f9b667c8ed0b8853fe7343731e54dc7368d45836154add"
+  },
+  "boundary": "cold reset to verified canonical output, seeded partials",
+  "sources": {
+    "tb/benchmarks/opencorex_chunked_conv_tb.sv.in": "418ff084b955f80e0e2452bc3cd88fc70fa71f9c091c6d8832ef95ffa564398a",
+    "scripts/replay_cifar_output.py": "7ae28518e6146fd4f019f9ae67b096674bd201187be2dddcf5958b5ef4c2c438",
+    "rtl/cpu/alu.sv": "f3aaec0c0b8830260a18c2db3cd190abb5dc7f93588a6c27fcdc97a434004ea3",
+    "rtl/cpu/alu_decoder.sv": "7c3864884815d9c3f8926ce8f11be7a2243100a1869d5d26cda86a0cf8b0c3d3",
+    "rtl/cpu/controller.sv": "bb1f3d2b1872ae0baa3c1f09eb11f95f9c31c6a300d1a3dfb6a48dbdb463a51e",
+    "rtl/cpu/datapath.sv": "aa364259271cb6b7da1cb01464bf7419d31c9fafb0fe5ebdf16f3f5225ce3171",
+    "rtl/cpu/immediate_generator.sv": "055c8677613dd5551c59c170605a27e83bdac62b9d1674062f3ecf04617d0f42",
+    "rtl/cpu/opencorex_core.sv": "90c60d8651e4b8b8e1a723b9cc4828338d8d6cd930a695ba890ff726e00b586e",
+    "rtl/cpu/register_file.sv": "3f0c2ccf9bf47aa65bdca577149b91c4d43221e47bef900240a5a684e8c6d89d",
+    "rtl/memory/instruction_cache.sv": "e304b1108111e87e4d5b82bf6fa49d1882264ef9ed5a322420cde8e05949b3bf",
+    "rtl/memory/memory.sv": "d2cce985f1c9bdddcf4242f2c4007d6eeb7fc0aab18800d5ba6ff2ba2b9b751e",
+    "rtl/memory/memory_interconnect.sv": "09126f7e2e9ffbbece3c5e302f26efcb6631467a225a17e9e6bb2fe850614356",
+    "rtl/memory/synchronous_memory_adapter.sv": "d19c389e00e58b0a92cae748a0ad51cf4e11a28643db48e4d5ded9ccdf029ea4",
+    "rtl/pim/pim_accelerator.sv": "19d12c75826f9d04f633e41500e3a4f8ab250af947cf1624e7fa591ec13084a5",
+    "rtl/pim/pim_command_validator.sv": "3f76f22673786dad2b640a6ddcb193e5bfed847227a04ff2de45662111b4b62c",
+    "rtl/pim/pim_controller.sv": "1656d890bd3254685526f56afcc69f9cf1bb0e9655de7756645149841787a693",
+    "rtl/pim/pim_mac.sv": "006680369884514bc08b102bd42ce306652c3f1442b1c7144d71133ba7849071",
+    "rtl/pim/pim_mmio_regs.sv": "db58f7201df7dafa85739aac38cdd37029d76e933a0c4facf1004a792b44ce47",
+    "rtl/pim/pim_pkg.sv": "689225813bec8fae90b70324762c947946209a5091490495278eb2bf887bb22f",
+    "rtl/pim/pim_vector_buffer.sv": "98262ef3146468bf4251dd7f1c14426e1b89333d4d0019da211a2e8dd6d205d9",
+    "rtl/system/cpu_address_router.sv": "26ed46d37aef7eadba538073fe99825939e3c57fd51d1172222863d60bc7bcf4",
+    "rtl/system/opencorex_memory_subsystem.sv": "955eb51354c0102f1dc1cbdc6c783fa80d95b2e4c54dc580aa05e1f8fba8256f",
+    "rtl/system/opencorex_pim_subsystem.sv": "c622fa6ae21c7266b94caaad771b7a458c5c09b21a9841b4335ad4baf221ba1c"
+  },
+  "build_commands": [
+    [
+      "verilator",
+      "--binary",
+      "--timing",
+      "-Wall",
+      "-j",
+      "4",
+      "--top-module",
+      "opencorex_chunked_conv_tb",
+      "-GCACHE_ENABLE=1'b1",
+      "--Mdir",
+      "/home/robel/OpenCoreX/obj_dir/verification/cifar_chunked/runs/dse-output-replay/rtl_1",
+      "/home/robel/OpenCoreX/rtl/pim/pim_pkg.sv",
+      "/home/robel/OpenCoreX/rtl/cpu/alu.sv",
+      "/home/robel/OpenCoreX/rtl/cpu/alu_decoder.sv",
+      "/home/robel/OpenCoreX/rtl/cpu/controller.sv",
+      "/home/robel/OpenCoreX/rtl/cpu/datapath.sv",
+      "/home/robel/OpenCoreX/rtl/cpu/immediate_generator.sv",
+      "/home/robel/OpenCoreX/rtl/cpu/opencorex_core.sv",
+      "/home/robel/OpenCoreX/rtl/cpu/register_file.sv",
+      "/home/robel/OpenCoreX/rtl/memory/instruction_cache.sv",
+      "/home/robel/OpenCoreX/rtl/memory/memory.sv",
+      "/home/robel/OpenCoreX/rtl/memory/memory_interconnect.sv",
+      "/home/robel/OpenCoreX/rtl/memory/synchronous_memory_adapter.sv",
+      "/home/robel/OpenCoreX/rtl/pim/pim_accelerator.sv",
+      "/home/robel/OpenCoreX/rtl/pim/pim_command_validator.sv",
+      "/home/robel/OpenCoreX/rtl/pim/pim_controller.sv",
+      "/home/robel/OpenCoreX/rtl/pim/pim_mac.sv",
+      "/home/robel/OpenCoreX/rtl/pim/pim_mmio_regs.sv",
+      "/home/robel/OpenCoreX/rtl/pim/pim_vector_buffer.sv",
+      "/home/robel/OpenCoreX/rtl/system/cpu_address_router.sv",
+      "/home/robel/OpenCoreX/rtl/system/opencorex_memory_subsystem.sv",
+      "/home/robel/OpenCoreX/rtl/system/opencorex_pim_subsystem.sv",
+      "/home/robel/OpenCoreX/obj_dir/verification/cifar_chunked/runs/dse-output-replay/cache_study_subsystem.sv",
+      "/home/robel/OpenCoreX/tb/memory/latency_memory_responder.sv",
+      "/home/robel/OpenCoreX/obj_dir/verification/cifar_chunked/runs/dse-output-replay/opencorex_chunked_conv_tb.sv"
+    ]
+  ]
+}

@@ -1,0 +1,95 @@
+{
+  "stop_reason": "User time limit",
+  "cases": [
+    {
+      "policy": "weight-reload-direct",
+      "delay": 1,
+      "completed_command_intervals": 874,
+      "expected_commands": 1280,
+      "prefix_matches": true,
+      "full_pass": false,
+      "reference": "full-16mib-replay-l1/conv2_1_full/weight-reload-L1.log"
+    },
+    {
+      "policy": "weight-reload-direct",
+      "delay": 3,
+      "completed_command_intervals": 658,
+      "expected_commands": 1280,
+      "prefix_matches": true,
+      "full_pass": false,
+      "reference": "dse-reference-l3/conv2_1_full/weight-reload-L3.log"
+    },
+    {
+      "policy": "weight-reload-direct",
+      "delay": 5,
+      "completed_command_intervals": 549,
+      "expected_commands": 1280,
+      "prefix_matches": true,
+      "full_pass": false,
+      "reference": "full-16mib-replay-l5/conv2_1_full/weight-reload-L5.log"
+    },
+    {
+      "policy": "weight-retaining-direct",
+      "delay": 1,
+      "completed_command_intervals": 874,
+      "expected_commands": 1280,
+      "prefix_matches": true,
+      "full_pass": false,
+      "reference": "full-16mib-replay-l1/conv2_1_full/weight-retaining-L1.log"
+    },
+    {
+      "policy": "weight-retaining-direct",
+      "delay": 3,
+      "completed_command_intervals": 658,
+      "expected_commands": 1280,
+      "prefix_matches": true,
+      "full_pass": false,
+      "reference": "dse-reference-l3/conv2_1_full/weight-retaining-L3.log"
+    },
+    {
+      "policy": "weight-retaining-direct",
+      "delay": 5,
+      "completed_command_intervals": 549,
+      "expected_commands": 1280,
+      "prefix_matches": true,
+      "full_pass": false,
+      "reference": "full-16mib-replay-l5/conv2_1_full/weight-retaining-L5.log"
+    },
+    {
+      "policy": "weight-reload-direct",
+      "delay": 2,
+      "completed_command_intervals": 556,
+      "expected_commands": 1280,
+      "prefix_matches": true,
+      "full_pass": false,
+      "reference": "inference-full-conv21-l2/conv2_1_full/weight-reload-L2.log"
+    },
+    {
+      "policy": "weight-reload-direct",
+      "delay": 4,
+      "completed_command_intervals": 445,
+      "expected_commands": 1280,
+      "prefix_matches": true,
+      "full_pass": false,
+      "reference": "inference-full-conv21-l4/conv2_1_full/weight-reload-L4.log"
+    },
+    {
+      "policy": "weight-retaining-direct",
+      "delay": 2,
+      "completed_command_intervals": 556,
+      "expected_commands": 1280,
+      "prefix_matches": true,
+      "full_pass": false,
+      "reference": "inference-full-conv21-l2/conv2_1_full/weight-retaining-L2.log"
+    },
+    {
+      "policy": "weight-retaining-direct",
+      "delay": 4,
+      "completed_command_intervals": 445,
+      "expected_commands": 1280,
+      "prefix_matches": true,
+      "full_pass": false,
+      "reference": "inference-full-conv21-l4/conv2_1_full/weight-retaining-L4.log"
+    }
+  ]
+}

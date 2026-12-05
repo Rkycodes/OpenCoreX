@@ -4,6 +4,8 @@ module opencorex_chunked_conv_tb #(parameter bit CACHE_ENABLE = 1);
 
     localparam int RAM_WORDS = @RAM_WORDS@, SIDE = @SIDE@, CHANNELS = @CHANNELS@, FILTERS = @FILTERS@;
     localparam int TERMS = @TERMS@, POSITIONS = @POSITIONS@, TILE = @TILE@, CHUNKS = @CHUNKS@;
+    localparam int ACTIVATION_TILE = @ACTIVATION_TILE@;
+    localparam int ACTIVATION_TILES = FILTERS / ACTIVATION_TILE;
     localparam int OUTPUTS = POSITIONS * FILTERS, PATCH_WORDS = POSITIONS * TERMS;
     localparam int INPUT = @INPUT@, PATCH = @PATCH@, WEIGHTS = @WEIGHTS@, PARTIAL = @PARTIAL@;
     localparam int OUTPUT = @OUTPUT@, FILTER_OUTPUT = @FILTER_OUTPUT@;
@@ -12,14 +14,15 @@ module opencorex_chunked_conv_tb #(parameter bit CACHE_ENABLE = 1);
     localparam int LAST_PHASE = POST_WORDS == 0 ? 4 : 6;
     localparam int SIGNATURE = 'h440, DONE = 'h444, PHASE = 'h448;
     localparam int MMIO = 'h40000000;
-    localparam int ACTIVATIONS = 2, RELOAD = 3, RETAIN = 4;
+    localparam int ACTIVATIONS = 2, RELOAD = 3, RETAIN = 4, TILE_COLD = 5, TILE_WARM = 6;
+    localparam int RETAIN_DIRECT = 7, RELOAD_DIRECT = 8;
 
     logic clk = 0;
     always #5 clk <= ~clk;
     logic reset, error, memory_read_enable, memory_write_enable;
     logic [31:0] memory_address, memory_write_data, memory_read_data;
     int read_delay = 1, mode = ACTIVATIONS;
-    bit weights_first;
+    bit weights_first, direct_output, reduce_only;
 
     cache_study_subsystem #(.ICACHE_ENABLE(CACHE_ENABLE), .RAM_WORDS(RAM_WORDS),
         .BUFFER_WORDS(128), .MAX_OUTPUTS(128), .MAC_LANES(1)) dut (
@@ -61,7 +64,7 @@ module opencorex_chunked_conv_tb #(parameter bit CACHE_ENABLE = 1);
         pim_descriptor_t descriptor;
         int count, command_word, chunk, inner, chunk_start, output_index;
         descriptor = dut.accelerator_inst.cmd_descriptor;
-        count = weights_first ? TILE : FILTERS;
+        count = weights_first ? TILE : ACTIVATION_TILE;
         chunk = commands / (OUTPUTS / count);
         inner = commands % (OUTPUTS / count);
         chunk_start = 128 * chunk;
@@ -70,11 +73,13 @@ module opencorex_chunked_conv_tb #(parameter bit CACHE_ENABLE = 1);
             vector_base = WEIGHTS + 4 * (TERMS * (inner / (POSITIONS / TILE)) + chunk_start);
             matrix_base = PATCH + 4 * (TERMS * TILE * (inner % (POSITIONS / TILE)) + chunk_start);
         end else begin
-            vector_base = PATCH + 4 * (TERMS * inner + chunk_start);
-            matrix_base = WEIGHTS + 4 * chunk_start;
+            vector_base = PATCH + 4 * (TERMS * (inner / ACTIVATION_TILES) + chunk_start);
+            matrix_base = WEIGHTS + 4 * (TERMS * ACTIVATION_TILE * (inner % ACTIVATION_TILES)
+                                        + chunk_start);
         end
         output_index = chunk * OUTPUTS + inner * count;
-        cold = mode != RETAIN || inner % (POSITIONS / TILE) == 0;
+        cold = ((mode != RETAIN && mode != RETAIN_DIRECT) || inner % (POSITIONS / TILE) == 0) &&
+               (mode != TILE_WARM || inner % ACTIVATION_TILES == 0);
         command_word = cold ? 1 : 3;
         if (chunk >= CHUNKS || dut.mmio_req_wdata != command_word || psum_writes != output_index ||
             status_responses != commands || dut.pim_busy ||
@@ -85,7 +90,7 @@ module opencorex_chunked_conv_tb #(parameter bit CACHE_ENABLE = 1);
         if (!cold && (!dut.accelerator_inst.buffer_vector_full ||
              dut.accelerator_inst.resident_vector_base != vector_base ||
              dut.accelerator_inst.resident_vector_length != vector_length))
-            $fatal(1, "warm command requires matching resident weights");
+            $fatal(1, "warm command requires matching resident vector");
         cold_commands += int'(cold);
         matrix_read_index = 0;
         vector_read_index = 0;
@@ -122,7 +127,7 @@ module opencorex_chunked_conv_tb #(parameter bit CACHE_ENABLE = 1);
                 expected_address = vector_base + 4 * vector_read_index;
                 vector_read_index++;
             end else begin
-                if (matrix_read_index >= vector_length * (weights_first ? TILE : FILTERS))
+                if (matrix_read_index >= vector_length * (weights_first ? TILE : ACTIVATION_TILE))
                     $fatal(1, "extra matrix read");
                 expected_address = matrix_base +
                     4 * ((matrix_read_index / vector_length) * TERMS + matrix_read_index % vector_length);
@@ -139,7 +144,7 @@ module opencorex_chunked_conv_tb #(parameter bit CACHE_ENABLE = 1);
                 expected_response !== partials[(psum_reads % CHUNKS) * OUTPUTS + canonical(psum_reads / CHUNKS)])
                 $fatal(1, "partial read mismatch at %0d", psum_reads);
             psum_reads++;
-        end else if (weights_first && in_region(memory_address, FILTER_OUTPUT, OUTPUTS)) begin
+        end else if (weights_first && !direct_output && in_region(memory_address, FILTER_OUTPUT, OUTPUTS)) begin
             expected_index = (gather_reads % FILTERS) * POSITIONS + gather_reads / FILTERS;
             if (phase != 4 || pim_access || gather_reads >= OUTPUTS ||
                 memory_address != FILTER_OUTPUT + 4 * expected_index ||
@@ -162,7 +167,7 @@ module opencorex_chunked_conv_tb #(parameter bit CACHE_ENABLE = 1);
         int base, expected_index;
         finished = 0;
         pim_access = dut.pim_req_valid && dut.pim_req_ready && dut.pim_req_write;
-        base = weights_first ? FILTER_OUTPUT : OUTPUT;
+        base = weights_first && !direct_output ? FILTER_OUTPUT : OUTPUT;
         ram_writes++;
         if (read_pending || dut.mem_rsp_valid) $fatal(1, "write during outstanding read");
         if (in_region(memory_address, PATCH, PATCH_WORDS)) begin
@@ -181,17 +186,18 @@ module opencorex_chunked_conv_tb #(parameter bit CACHE_ENABLE = 1);
             psum_writes++;
             if (psum_writes == command_end) begin
                 if (vector_read_index != (cold ? vector_length : 0) ||
-                    matrix_read_index != vector_length * (weights_first ? TILE : FILTERS))
+                    matrix_read_index != vector_length * (weights_first ? TILE : ACTIVATION_TILE))
                     $fatal(1, "command operand count at %0d", commands - 1);
                 command_cycles += cycle - start_edge;
                 $display("COMMAND,%0d,%0d,%0d,%0d", commands - 1, start_edge, cycle, cycle - start_edge);
             end
         end else if (phase == 3 && in_region(memory_address, base, OUTPUTS)) begin
-            if (pim_access || memory_address != base + 4 * raw_writes ||
+            if (pim_access || raw_writes >= OUTPUTS ||
+                memory_address != base + 4 * (direct_output ? canonical(raw_writes) : raw_writes) ||
                 memory_write_data !== raw[canonical(raw_writes)])
                 $fatal(1, "CPU reduction mismatch at %0d", raw_writes);
             raw_writes++;
-        end else if (weights_first && phase == 4 && in_region(memory_address, OUTPUT, OUTPUTS)) begin
+        end else if (weights_first && !direct_output && phase == 4 && in_region(memory_address, OUTPUT, OUTPUTS)) begin
             if (pim_access || memory_address != OUTPUT + 4 * gather_writes ||
                 memory_write_data !== raw[gather_writes])
                 $fatal(1, "canonical output mismatch at %0d", gather_writes);
@@ -226,19 +232,29 @@ module opencorex_chunked_conv_tb #(parameter bit CACHE_ENABLE = 1);
         string post_file, pool_file, result_file;
         int result_fd;
         bit finished;
-        if (!$value$plusargs("MODE=%d", mode) || mode < ACTIVATIONS || mode > RETAIN ||
+        if (!$value$plusargs("MODE=%d", mode) || mode < ACTIVATIONS || mode > RELOAD_DIRECT ||
+            (ACTIVATION_TILES > 1) != (mode == TILE_COLD || mode == TILE_WARM) ||
             !$value$plusargs("DELAY=%d", read_delay) || read_delay < 1 || read_delay > 20 ||
             !$value$plusargs("IMAGE=%s", image) || !$value$plusargs("RAW=%s", raw_file) ||
             !$value$plusargs("PATCHES=%s", patch_file) ||
             !$value$plusargs("PARTIALS=%s", partial_file))
             $fatal(1, "missing or invalid benchmark arguments");
-        weights_first = mode == RELOAD || mode == RETAIN;
+        direct_output = mode == RETAIN_DIRECT || mode == RELOAD_DIRECT;
+        weights_first = mode == RELOAD || mode == RETAIN || direct_output;
         reset = 1;
         #1;
         $readmemh(image, test_memory.mem);
         $readmemh(raw_file, raw);
         $readmemh(patch_file, patches);
         $readmemh(partial_file, partials);
+        reduce_only = $test$plusargs("REDUCE_ONLY");
+        if (reduce_only) begin
+            if (POST_WORDS != 0) $fatal(1, "reduction replay requires raw convolution");
+            // The replay image redirects the reset jump to the original phase-3 marker.
+            phase = 2;
+            for (int i = 0; i < CHUNKS * OUTPUTS; i++)
+                test_memory.mem[PARTIAL / 4 + i] = partials[i / OUTPUTS * OUTPUTS + canonical(i % OUTPUTS)];
+        end
         if (POST_WORDS > 0) begin
             if (mode != ACTIVATIONS || !$value$plusargs("POST_EXPECTED=%s", post_file) ||
                 !$value$plusargs("RESULT=%s", result_file))
@@ -308,12 +324,14 @@ module opencorex_chunked_conv_tb #(parameter bit CACHE_ENABLE = 1);
             pim_macs += int'(dut.accelerator_inst.mac_start);
             if (finished) break;
         end
-        if (!finished || read_pending || raw_writes != OUTPUTS || patch_writes != PATCH_WORDS ||
+        if (!finished || read_pending || raw_writes != OUTPUTS ||
+            patch_writes != (reduce_only ? 0 : PATCH_WORDS) ||
             status_reads != commands || status_responses != commands || pim_busy_cycles != command_cycles ||
             buffer_begins != cold_commands || buffer_loads + buffer_reads != pim_macs ||
-            pim_macs != OUTPUTS * TERMS ||
-            psum_reads != OUTPUTS * CHUNKS || psum_writes != OUTPUTS * CHUNKS ||
-            (weights_first && (gather_reads != OUTPUTS || gather_writes != OUTPUTS)) ||
+            pim_macs != (reduce_only ? 0 : OUTPUTS * TERMS) ||
+            psum_reads != OUTPUTS * CHUNKS || psum_writes != (reduce_only ? 0 : OUTPUTS * CHUNKS) ||
+            gather_reads != (weights_first && !direct_output ? OUTPUTS : 0) ||
+            gather_writes != (weights_first && !direct_output ? OUTPUTS : 0) ||
             post_writes != POST_WORDS || pool_writes != POOL_WORDS ||
             post_reads != 2 * POST_WORDS + 4 * POOL_WORDS)
             $fatal(1, "incomplete execution or counter mismatch");
@@ -351,7 +369,7 @@ module opencorex_chunked_conv_tb #(parameter bit CACHE_ENABLE = 1);
         metric("pim_cycles", pim_busy_cycles);
         metric("psum_reads", psum_reads);
         metric("psum_writes", psum_writes);
-        metric("final_output_writes", weights_first ? gather_writes : raw_writes);
+        metric("final_output_writes", weights_first && !direct_output ? gather_writes : raw_writes);
         metric("pim_macs", pim_macs);
         metric("commands", commands);
         metric("cold_commands", cold_commands);

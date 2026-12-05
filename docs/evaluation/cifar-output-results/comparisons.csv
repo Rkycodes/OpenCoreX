@@ -1,0 +1,6 @@
+delay,measured_tail_cycles_saved,replay_ram_reads_saved,replay_ram_writes_saved,activation_control_offset_cycles,weight_control_offset_cycles,estimated_full_direct_cycles,estimated_full_direct_minus_activation_cycles
+1,1248056,32653,32768,0,0,176641236,27328
+2,1280709,32653,32768,0,0,195888951,-46237
+3,1313362,32653,32768,0,0,215136666,-119802
+4,1346015,32653,32768,0,0,234384381,-193367
+5,1378668,32653,32768,0,0,253632096,-266932

@@ -2,7 +2,7 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import csv
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import hashlib
 import json
 from pathlib import Path
@@ -28,6 +28,9 @@ EXTRA_FIELDS = ("applied_delay", "warm_commands", "mac_starts_per_pim_busy_cycle
                 "historical_match", "failure")
 TEMPLATE = ROOT / f"tb/benchmarks/{TOP}.sv.in"
 POLICIES = friday.POLICIES[2:]
+TILED_POLICIES = ("activation-tile-cold", "activation-tile-warm")
+DIRECT_POLICIES = ("weight-retaining-direct", "weight-reload-direct")
+MODES = {policy: mode for mode, policy in enumerate(POLICIES + TILED_POLICIES + DIRECT_POLICIES, start=2)}
 SEED = 0xc1fa
 RAM_MIB = (1, 16)
 VECTOR_WORDS = 128
@@ -43,6 +46,11 @@ class Workload:
     tile: int
     filters: int = 32
     max_cycles: int = 200_000_000
+    activation_tile_override: int | None = None
+
+    @property
+    def activation_tile(self):
+        return self.activation_tile_override or self.filters
 
     @property
     def positions(self):
@@ -66,6 +74,7 @@ class Workload:
                     RAM_WORDS=ram_words, MAX_CYCLES=self.max_cycles,
                     CONST_WORDS=64, BIAS=0, POST=0, POOL=0, POST_WORDS=0, POOL_WORDS=0,
                     TERMS=self.terms, POSITIONS=self.positions, TILE=self.tile,
+                    ACTIVATION_TILE=self.activation_tile,
                     CHUNKS=len(self.lengths), **{k.upper(): v[0] for k, v in self.regions().items()})
 
     def regions(self):
@@ -166,12 +175,15 @@ def pack(a, work, memory):
 
 def compute(a, work, memory, weights_first, retain):
     stride = 4 * work.terms
+    width = work.tile if weights_first else work.activation_tile
+    tiles = work.positions // width if weights_first else work.filters // width
+    tiled_activation = not weights_first and tiles > 1
     a.load(1, 0x40000000)
     a.load(23, stride)
     a.emit(rv.sw(23, 1, 12), rv.addi(24, 0, 10),
-           rv.addi(2, 0, work.tile if weights_first else work.filters), rv.sw(2, 1, 20))
-    if weights_first:
-        a.load(22, stride * work.tile)
+           rv.addi(2, 0, width), rv.sw(2, 1, 20))
+    if weights_first or tiled_activation:
+        a.load(22, stride * width)
     else:
         a.emit(rv.addi(25, 0, 1))
     for c, length in enumerate(work.lengths):
@@ -184,13 +196,13 @@ def compute(a, work, memory, weights_first, retain):
         a.emit(rv.addi(20, 0, work.filters if weights_first else work.positions))
         a.label(f"outer_{c}")
         a.emit(rv.addi(6, 19, 0))
-        if weights_first:
-            a.emit(rv.addi(21, 0, work.positions // work.tile), rv.addi(25, 0, 1))
+        if weights_first or tiled_activation:
+            a.emit(rv.addi(21, 0, tiles), rv.addi(25, 0, 1))
             a.label(f"tile_{c}")
         friday.launch(a)
-        if weights_first:
+        if weights_first or tiled_activation:
             a.emit(rv.addi(25, 0, 3 if retain else 1), rv.add(6, 6, 22),
-                   rv.addi(7, 7, 4 * work.tile), rv.addi(21, 21, -1))
+                   rv.addi(7, 7, 4 * width), rv.addi(21, 21, -1))
             a.branch(21, 0, f"tile_{c}")
         else:
             a.emit(rv.addi(7, 7, 4 * work.filters))
@@ -198,38 +210,51 @@ def compute(a, work, memory, weights_first, retain):
         a.branch(20, 0, f"outer_{c}")
 
 
-def combine(a, work, memory, weights_first):
+def combine(a, work, memory, weights_first, direct=False):
     a.load(5, memory["partial"][0])
-    a.load(7, memory["filter_output" if weights_first else "output"][0])
-    a.load(20, work.outputs)
+    if direct:
+        # Read partials in producer order (filter, position). Step the destination
+        # by one HWC pixel, then restart at the next channel of the first pixel.
+        a.load(19, memory["output"][0])
+        a.emit(rv.addi(18, 0, work.filters))
+        a.label("combine_filter")
+        a.emit(rv.addi(7, 19, 0), rv.addi(20, 0, work.positions))
+    else:
+        a.load(7, memory["filter_output" if weights_first else "output"][0])
+        a.load(20, work.outputs)
     a.load(22, 4 * work.outputs)
     a.label("combine_output")
     a.emit(rv.addi(6, 5, 0), rv.addi(21, 0, len(work.lengths)), rv.addi(11, 0, 0))
     a.label("combine_chunk")
     a.emit(rv.lw(12, 6), rv.add(11, 11, 12), rv.add(6, 6, 22), rv.addi(21, 21, -1))
     a.branch(21, 0, "combine_chunk")
-    a.emit(rv.sw(11, 7), rv.addi(5, 5, 4), rv.addi(7, 7, 4), rv.addi(20, 20, -1))
+    a.emit(rv.sw(11, 7), rv.addi(5, 5, 4), rv.addi(7, 7, 4 * work.filters if direct else 4),
+           rv.addi(20, 20, -1))
     a.branch(20, 0, "combine_output")
+    if direct:
+        a.emit(rv.addi(19, 19, 4), rv.addi(18, 18, -1))
+        a.branch(18, 0, "combine_filter")
 
 
-def generate_images(directory, work, ram_words):
+def generate_images(directory, work, ram_words, policies=POLICIES):
     memory = work.regions()
     image, weights, patches, raw, partial, input_reads = make_data(work)
     for name, words in (("patches", patches), ("raw", raw), ("partials", partial)):
         (directory / f"{name}.hex").write_text("".join(f"{word:08x}\n" for word in words))
     friday.POSITIONS, friday.FILTERS = work.positions, work.filters
     friday.FILTER_OUTPUT, friday.OUTPUT = memory["filter_output"][0], memory["output"][0]
-    for policy in POLICIES:
+    for policy in policies:
         weights_first = policy.startswith("weight-")
         a = Assembler()
         a.phase(1)
         pack(a, work, memory)
         a.phase(2)
-        compute(a, work, memory, weights_first, policy == "weight-retaining")
+        direct = policy in DIRECT_POLICIES
+        compute(a, work, memory, weights_first, policy.startswith("weight-retaining") or policy == "activation-tile-warm")
         a.phase(3)
-        combine(a, work, memory, weights_first)
+        combine(a, work, memory, weights_first, direct)
         a.phase(4)
-        if weights_first:
+        if weights_first and not direct:
             friday.gather(a)
         a.emit(rv.lw(31, 0, SIGNATURE), rv.sw(31, 0, DONE))
         a.label("failure")
@@ -268,12 +293,14 @@ def summarize(output, work, policy, latency, input_reads):
     assert output.splitlines().count(f"PASS: {TOP}") == 1, "missing or duplicate RTL PASS"
     assert metrics["applied_delay"] == latency, "RTL delay differs from requested delay"
     weight_first = policy.startswith("weight-")
-    cmds_per_chunk = (work.outputs // work.tile if weight_first else work.positions)
-    loads = (work.filters if policy == "weight-retaining" else cmds_per_chunk) * work.terms
+    cmds_per_chunk = work.outputs // (work.tile if weight_first else work.activation_tile)
+    cold_per_chunk = {"weight-retaining": work.filters, "activation-tile-warm": work.positions}.get(
+        policy.removesuffix("-direct"), cmds_per_chunk)
+    loads = cold_per_chunk * work.terms
     commands = cmds_per_chunk * len(work.lengths)
     macs = work.outputs * work.terms
     psums = work.outputs * len(work.lengths)
-    gather = work.outputs if weight_first else 0
+    gather = work.outputs if weight_first and policy not in DIRECT_POLICIES else 0
     expected = dict(commands=commands, cold_commands=loads * len(work.lengths) // work.terms,
                     mmio_reads=commands, mmio_writes=2 + len(work.lengths) + 4 * commands,
                     input_reads=input_reads, patch_writes=work.positions * work.terms,
@@ -311,7 +338,7 @@ def configuration(work, ram_words):
                 logical_output_hwc=[work.side, work.side, work.logical_filters],
                 measured_rows=list(range(work.rows)), measured_columns=list(range(work.side)),
                 measured_filters=list(range(work.filters)), terms=work.terms, chunk_lengths=work.lengths,
-                weight_position_tile=work.tile, activation_filter_tile=work.filters,
+                weight_position_tile=work.tile, activation_filter_tile=work.activation_tile,
                 seed=hex(SEED), kernel=[3, 3], stride=1, zero_padding=1, bias=0, relu=False,
                 precision="INT32 modulo 2^32", ram_words=ram_words, ram_ports=1,
                 max_cycles=work.max_cycles,
@@ -320,7 +347,7 @@ def configuration(work, ram_words):
 
 
 def simulator_command(directory, policy, delay):
-    return [str(directory / "rtl_1" / f"V{TOP}"), f"+MODE={friday.POLICIES.index(policy)}",
+    return [str(directory / "rtl_1" / f"V{TOP}"), f"+MODE={MODES[policy]}",
             f"+DELAY={delay}", f"+IMAGE={directory / (policy + '.hex')}",
             f"+RAW={directory / 'raw.hex'}", f"+PATCHES={directory / 'patches.hex'}",
             f"+PARTIALS={directory / 'partials.hex'}"]
@@ -392,7 +419,12 @@ def main():
     parser.add_argument("--timeout", type=int, default=300, help="wall-clock seconds per simulation")
     parser.add_argument("--ram-mib", type=int, choices=RAM_MIB, default=1,
                         help="modeled benchmark RAM capacity in MiB")
-    parser.add_argument("--workers", type=int, choices=range(1, 4), default=3)
+    parser.add_argument("--activation-tile", type=int, choices=(32, 64),
+                        help="compare cold and warm activation tiles on full Conv2_1 at 16 MiB")
+    parser.add_argument("--direct-output", action="store_true",
+                        help="reduce weight-major partials directly into the canonical output layout")
+    parser.add_argument("--policy", choices=MODES, help="run only this policy from the selected experiment")
+    parser.add_argument("--workers", type=int, choices=range(1, 7), default=3)
     args = parser.parse_args()
     if not __debug__:
         parser.error("assertions must be enabled")
@@ -402,6 +434,16 @@ def main():
         parser.error("--timeout must be positive")
     if args.run_id and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", args.run_id):
         parser.error("--run-id must start with a letter or digit and contain only letters, digits, _, ., -")
+    if args.activation_tile and (args.layer != ["conv2_1_full"] or args.ram_mib != 16):
+        parser.error("--activation-tile requires conv2_1_full and --ram-mib 16")
+    if args.direct_output and (args.activation_tile or args.layer != ["conv2_1_full"] or args.ram_mib != 16):
+        parser.error("--direct-output requires full Conv2_1, 16 MiB and the default activation tile")
+    policies = DIRECT_POLICIES if args.direct_output else TILED_POLICIES if args.activation_tile else POLICIES
+    if args.policy:
+        if args.policy not in policies:
+            parser.error("--policy must belong to the selected experiment")
+        policies = (args.policy,)
+    variants = {"activation_filter_tile": args.activation_tile} if args.activation_tile else {}
 
     runs = BUILD / "runs"
     root = runs / (args.run_id or "auto")
@@ -414,9 +456,9 @@ def main():
             parser.error(f"{layer} needs {required_bytes:,} bytes, exceeding {args.ram_mib} MiB RAM")
     if args.plan:
         print(json.dumps([
-            dict(layer=layer, policy=policy, delay=delay, ram_words=ram_words,
+            dict(layer=layer, policy=policy, delay=delay, ram_words=ram_words, **variants,
                  command=simulator_command(root / layer, policy, delay))
-            for layer in layers for delay in delays for policy in POLICIES
+            for layer in layers for delay in delays for policy in policies
         ], indent=2))
         return 0
     runs.mkdir(parents=True, exist_ok=True)
@@ -432,7 +474,7 @@ def main():
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     with (HISTORY / "programs.csv").open(newline="") as stream:
         reader = csv.DictReader(stream)
-        fields = reader.fieldnames + list(EXTRA_FIELDS)
+        fields = reader.fieldnames + list(EXTRA_FIELDS) + list(variants)
         references = {(row["workload"], row["policy"], int(row["ram_latency"])): row for row in reader}
 
     provenance = dict(
@@ -459,6 +501,8 @@ def main():
         writer.writeheader()
         for layer in layers:
             work = LAYERS[layer]
+            if args.activation_tile:
+                work = replace(work, activation_tile_override=args.activation_tile)
             directory = root / layer
             directory.mkdir()
             scaling.BUILD = directory
@@ -466,7 +510,7 @@ def main():
             input_reads = 0
             setup_error = ""
             try:
-                input_reads = generate_images(directory, work, ram_words)
+                input_reads = generate_images(directory, work, ram_words, policies)
                 if layer != "conv2_1_full":
                     check_images(layer, hashes(sorted(directory.glob("*.hex"))))
                     assert all((work.name, policy, delay) in references
@@ -493,14 +537,14 @@ def main():
             ))
             manifest_hash = hashes([manifest])
             with ThreadPoolExecutor(max_workers=args.workers) as pool:
-                for delay in delays:
-                    pending = [pool.submit(measure, work, (policy, delay), directory, args.timeout,
-                                           input_reads, references.get((work.name, policy, delay)),
-                                           manifest_hash, setup_error) for policy in POLICIES]
-                    for future in pending:
-                        row = future.result()
-                        writer.writerow(row)
-                        failed |= row["correctness"] != "PASS"
+                pending = [pool.submit(measure, work, (policy, delay), directory, args.timeout,
+                                       input_reads, references.get((work.name, policy, delay)),
+                                       manifest_hash, setup_error)
+                           for delay in delays for policy in policies]
+                for future in pending:
+                    row = future.result()
+                    writer.writerow({**row, **variants})
+                    failed |= row["correctness"] != "PASS"
                     stream.flush()
 
     partial_csv.replace(csv_path)

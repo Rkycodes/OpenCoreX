@@ -14,3 +14,13 @@ Each result page links its measured data and explains its workload and timing bo
 | [Instruction cache](cache-results/README.md) and [matched RAM latency](latency-results/README.md) | Instruction-refill and shared-memory timing effects | `make cache-study latency-sweep` |
 
 Use a fresh checkout or worktree when regenerating tracked results. See `make help` for saved-evidence checks and offline audits.
+
+## Paper evidence
+
+| Claim to support | Primary evidence | Comparison boundary |
+|---|---|---|
+| CPU instruction fusion narrows the GEMM offload gap | [Measured cycles and traffic](mac-results/programs.csv) and [source and command provenance](mac-results/provenance.json) | Match matrix size, memory delay, cache policy, and timing window. Compare tiled MUL+ADD with tiled MAC to isolate instruction fusion. |
+| Backing-read delay changes which operand should be retained | [Matched slice runs](cifar-ram-latency-results/programs.csv), [phase breakdown](cifar-ram-latency-results/crossover-phases.svg), and [run receipts](cifar-ram-latency-results/provenance.json) | Keep the slice, RAM size, arithmetic, and canonical output layout fixed. Include packing, partial sums, and output gathering. |
+| Full-layer scheduling can reverse a slice result | [Capacity and full-layer results](cifar-ram-latency-results/capacity-programs.csv) and [run receipts](cifar-ram-latency-results/capacity-provenance.json) | Report the full Conv2_1 endpoints at L=1 and L=5 with the 16 MiB model and distinguish them from the 32-filter slice. |
+
+Start with the measured CSV and its corresponding receipt for each paper figure. Use the receipt's recorded source commit for exact historical reproduction. Report energy estimates separately from measured cycles and traffic. Use the [tooling index](../../scripts/README.md) for figure regeneration and output locations.

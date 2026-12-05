@@ -5,7 +5,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-ROOT=Path(__file__).resolve().parents[1]
+ROOT=Path(__file__).resolve().parents[2]
 OUT=ROOT/"docs/evaluation/mac-results"
 rows=list(csv.DictReader((OUT/"programs.csv").open()))
 fig,axes=plt.subplots(1,3,figsize=(13,4),sharey=True,layout="constrained")

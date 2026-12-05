@@ -84,7 +84,7 @@ mac-study:
 	@python3 scripts/run_mac_study.py
 
 mac-plot:
-	@python3 scripts/plot_mac.py
+	@python3 scripts/figures/plot_mac.py
 
 .PHONY: conv1-proof conv1-study conv1-plot conv1-audit
 conv1-proof:
@@ -95,7 +95,7 @@ conv1-study:
 	@python3 scripts/run_conv1_study.py
 
 conv1-plot:
-	@python3 scripts/plot_conv1.py
+	@python3 scripts/figures/plot_conv1.py
 
 conv1-audit:
 	@python3 scripts/run_conv1_study.py --audit
@@ -109,7 +109,7 @@ conv1-weight-reuse-study:
 	@python3 scripts/run_conv1_weight_reuse.py
 
 conv1-weight-reuse-plot:
-	@python3 scripts/plot_conv1_weight_reuse.py
+	@python3 scripts/figures/plot_conv1_weight_reuse.py
 
 conv1-weight-reuse-audit:
 	@python3 scripts/run_conv1_weight_reuse.py --audit

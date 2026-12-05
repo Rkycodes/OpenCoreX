@@ -15,7 +15,7 @@ Each figure also has a matching SVG (editable vector) export.
 Regenerate from the repository root with:
 
 ```sh
-python3 scripts/plot_scaling.py
+python3 scripts/figures/plot_scaling.py
 ```
 
 Requires Matplotlib. The script reads recorded counters and does not run simulations

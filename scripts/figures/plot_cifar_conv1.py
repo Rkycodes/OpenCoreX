@@ -8,7 +8,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-RESULTS = Path(__file__).resolve().parents[1] / "docs/evaluation/cifar-conv1-results"
+RESULTS = Path(__file__).resolve().parents[2] / "docs/evaluation/cifar-conv1-results"
 POLICIES = {
     "pim-per-dot": "PIM per dot",
     "activation-retaining": "Retain activations",

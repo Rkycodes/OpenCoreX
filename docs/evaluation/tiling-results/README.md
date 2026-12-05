@@ -57,7 +57,7 @@ At K=128, cached L=20: streaming/tiled/offload cycles per output are
 ![Remaining offload advantage](graphs/remaining-offload-advantage.png)
 
 [Whole-program endpoint figure](graphs/whole-program-cycles.png); each figure
-also has an editable SVG. Regenerate with `python3 scripts/plot_tiling.py`
+also has an editable SVG. Regenerate with `python3 scripts/figures/plot_tiling.py`
 in a Python environment with matplotlib.
 
 ## Traffic, instructions and cycle explanation
@@ -127,13 +127,13 @@ make tiling-study
 make tiling-check
 make scaling-check
 make verify
-python3 scripts/plot_tiling.py
+python3 scripts/figures/plot_tiling.py
 ```
 
 For the figures produced here, matplotlib was installed only under ignored build
 output: `python3 -m pip install --target obj_dir/tiling-plot-packages matplotlib`;
 the actual render command was
-`PYTHONPATH=obj_dir/tiling-plot-packages python3 scripts/plot_tiling.py`.
+`PYTHONPATH=obj_dir/tiling-plot-packages python3 scripts/figures/plot_tiling.py`.
 
 The study/check each validate 120 primary cases, ten buffer-only compatibility
 cases, three vector-length limit cases and six executable-write rejection paths.

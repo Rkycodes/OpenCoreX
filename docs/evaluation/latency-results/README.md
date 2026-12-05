@@ -159,7 +159,7 @@ Run from /home/robel/OpenCoreX in Ubuntu WSL:
 make latency-sweep
 python3 scripts/run_memory_latency_sweep.py --check
 python3 scripts/summarize_memory_latency.py
-PYTHONPATH=obj_dir/plot_dependencies python3 scripts/plot_memory_latency.py
+PYTHONPATH=obj_dir/plot_dependencies python3 scripts/figures/plot_memory_latency.py
 make verify
 git diff --check
 ~~~

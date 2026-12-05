@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
-from run_gemm_large import ROOT, RESULTS, compare_binary
+from run_gemm_large import ROOT, BUILD, RESULTS, compare_binary
 
 # This commit records the large-GEMM measurements and their measured sources.
 RECORDED_COMMIT = "11ac1d6e31ac3fe91556ba27c7deba53781e38ee"
@@ -70,7 +70,8 @@ def main():
     # altered bytes, rather than accepting a matching prefix or digest alone.
     words = array("I", [0, 0x80001000, 0x1010])
     raw = memoryview(words).cast("B").tobytes()
-    with TemporaryDirectory() as scratch:
+    BUILD.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=BUILD) as scratch:
         probe = Path(scratch) / "audit_comparator.fetch.bin"
         for bad in (raw[:-1], raw+b"\x00", bytes([raw[0]^1])+raw[1:]):
             probe.write_bytes(bad)

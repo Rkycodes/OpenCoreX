@@ -20,7 +20,11 @@ jobs:
           apt-get update
           apt-get install -y ca-certificates g++ git make python3 verilator
           verilator --version
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Register the mounted checkout with Git
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Run the RTL regression
         run: make verify
       - name: Audit the recorded large-GEMM evidence

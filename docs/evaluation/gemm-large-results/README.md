@@ -31,6 +31,8 @@ make gemm-large-audit   # Fast integrity/accounting checks on saved evidence
 make gemm-large-check   # Repeat RTL runs against recorded results
 ```
 
+The audit verifies the checked-in inputs and trace data against their recorded hashes. For source files changed since the study, it verifies the exact bytes from [the measurement commit](https://github.com/Rkycodes/OpenCoreX/commit/11ac1d6e31ac3fe91556ba27c7deba53781e38ee). Use a Git checkout with history. For an exact simulation replay, run `make gemm-large-check` at that commit.
+
 [Contract and binary trace format](../gemm-large-contract.md), [row commands](commands.csv),
 [state counts](states.csv), [trace identities](traces.csv), [small-job calibration](baseline.csv),
 [source hashes/commands](provenance.json), [verification receipt](verification.json).

@@ -6,7 +6,7 @@ OpenCoreX is a SystemVerilog research platform for comparing a multicycle RISC-V
 
 ## Quick start
 
-Use Linux or WSL with GNU Make, Bash, Python 3, and a C++ compiler. The recorded studies used Verilator 5.032. Run these commands from the repository root.
+Use Linux or WSL with GNU Make, Bash, Python 3, and a C++ compiler. The recorded studies used Verilator 5.032. Run these commands from the root of a Git clone with history.
 
 ```sh
 make cold-warm        # Check cold vector fill and warm reuse on the integrated design

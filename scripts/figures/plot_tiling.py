@@ -6,7 +6,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.ticker import StrMethodFormatter
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 RESULTS = ROOT / "docs/evaluation/tiling-results"
 OUT = RESULTS / "graphs"
 KS, LS = (16, 32, 64, 128), (1, 2, 5, 10, 20)

@@ -1,42 +1,38 @@
 # OpenCoreX
 
-Simulation-focused multicycle RV32 subset CPU with scalar MUL and a blocking,
-single-lane digital matvec accelerator. Arithmetic is signed 32-bit with
-wraparound. One shared RAM port, one outstanding read, no CPU data cache.
-The accelerator's private vector buffer defaults to 16 words; benchmark
-configurations provision 128. This is a functional digital model, without
-physical energy/area characterization.
+OpenCoreX is a SystemVerilog research platform for comparing a multicycle RISC-V CPU with digital near-memory offload. The CPU implements an RV32 instruction subset with scalar multiply and a custom multiply–accumulate instruction. It launches a single-lane INT32 matrix–vector accelerator through MMIO and waits for completion. Both engines share single-port RAM with one outstanding read. The accelerator can retain one operand vector between commands.
 
-## Run
+[Architecture and datapath](docs/architecture/README.md) · [MMIO and memory interface](docs/architecture/mmio-memory.md) · [Evaluation and paper evidence](docs/evaluation/README.md)
 
-Linux/WSL requires Verilator 5.x, GNU Make, Bash, Python 3 and a C++ compiler.
+## Quick start
 
-```bash
-make verify            # Historical RTL, protocol, reset and benchmark regression
-make gemm-study        # Square matrix multiplication: 16 and 32
-make gemm-large-study  # Square matrix multiplication: 64 and 128
+Use Linux or WSL with GNU Make, Bash, Python 3, and a C++ compiler. The recorded studies used Verilator 5.032. Run these commands from the root of a Git clone with history.
+
+```sh
+make cold-warm        # Check cold vector fill and warm reuse on the integrated design
+make verify           # Run RTL lint, the regression suite, and historical counter checks
+make gemm-large-audit # Check saved large-GEMM evidence without running RTL
+make help             # List benchmark and replay targets
 ```
 
-Both GEMM studies have a matching `-check` target to replay recorded evidence.
-GEMM uses streaming CPU, four-output CPU tiling and one cold offload per A row.
-Complete-job timing includes setup, launches, waits, status and completion.
-Operands start in RAM: A/C row-major, B column-major. Host placement and
-layout conversion are excluded consistently.
+The cold/warm test compares two commands on the same operands and checks all 32 outputs. Its saved comparison records 16 vector RAM reads on the cold command and zero on the warm command. Both commands read 512 matrix words. [Comparison contract](docs/evaluation/comparison-contract.md)
 
-## Results
+## Selected results
 
-- [16×16 / 32×32 GEMM](docs/evaluation/gemm-results/README.md)
-- [64×64 / 128×128 GEMM](docs/evaluation/gemm-large-results/README.md)
-- [Larger-vector tiling](docs/evaluation/tiling-results/README.md)
-- [Output-count scaling](docs/evaluation/scaling-results/README.md)
-- [Instruction-cache study](docs/evaluation/cache-results/README.md)
+| RTL experiment | Measured result |
+|---|---|
+| 128×128 GEMM, 20-cycle backing reads | CPU MAC fusion reduces tiled CPU cycles by 9.63%. Offload takes 56,970,095 cycles versus 98,390,864 for the fused CPU baseline, a 1.73× speedup. [GEMM and MAC comparison](docs/evaluation/mac-results/README.md) |
+| Three synthetic CIFAR-shaped convolution slices | Weight retention wins at a five-cycle backing-read delay on all three slices. The measured crossovers against activation retention fall between two and four cycles. [Matched sweep](docs/evaluation/cifar-ram-latency-results/README.md#matched-sweep-results) |
+| Full Conv2_1 on the 16 MiB RAM model | Activation retention wins at both measured delays. At five cycles it finishes 1,111,736 cycles ahead of weight retention, reversing the slice ranking. [Capacity study](docs/evaluation/cifar-ram-latency-results/README.md#storage-ledger-and-capacity) |
 
-## Code and documentation
+These are RTL simulation cycle counts for the specified configurations. Timing includes software packing and output handling where the workload requires them. The energy sensitivity analysis uses assumed cost coefficients.
 
-`rtl/` contains CPU, memory, accelerator and system modules. `tb/` contains
-self-checking tests. `programs/` stores generated images; `scripts/` generates,
-runs and checks them. Production defaults and historical images remain separate
-from benchmark overrides.
+## Repository layout
 
-See the [documentation index](docs/README.md), [architecture](docs/architecture/architecture-v0.1.md),
-[accelerator contract](docs/architecture/pim-architecture-v0.1.md) and [roadmap](docs/roadmap.md).
+| Path | Contents |
+|---|---|
+| [rtl/](rtl/) | CPU, shared memory, accelerator, and integrated system |
+| [tb/](tb/) | Self-checking unit tests, system tests, and benchmark benches |
+| [programs/](programs/) | Checked-in program images and benchmark inputs |
+| [scripts/](scripts/) | Verification, benchmark reproduction, and figure generation |
+| [docs/](docs/) | Architecture, verification, recorded results, and development history |

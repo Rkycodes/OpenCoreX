@@ -1,0 +1,34 @@
+name: Verify OpenCoreX
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    container: debian:13
+    timeout-minutes: 45
+    steps:
+      - name: Install simulation tools
+        run: |
+          apt-get update
+          apt-get install -y ca-certificates g++ git make python3 verilator
+          verilator --version
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Register the mounted checkout with Git
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Audit the recorded large-GEMM evidence
+        run: make gemm-large-audit
+      - name: Check figure script syntax
+        run: python3 -m compileall -q scripts/figures
+      - name: Run the RTL regression
+        run: make verify

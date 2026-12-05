@@ -41,7 +41,7 @@ make latency-sweep > /tmp/opencorex-latency.log 2>&1
 python3 scripts/run_memory_latency_sweep.py --check > /tmp/opencorex-latency-check.log 2>&1
 python3 scripts/summarize_memory_latency.py
 python3 -m pip install --target obj_dir/plot_dependencies matplotlib==3.10.8 > /tmp/opencorex-plot-install.log 2>&1
-PYTHONPATH=obj_dir/plot_dependencies python3 scripts/plot_memory_latency.py
+PYTHONPATH=obj_dir/plot_dependencies python3 scripts/figures/plot_memory_latency.py
 make verify > /tmp/opencorex-latency-verify.log 2>&1
 python3 scripts/generate_matvec_diagnostics.py
 python3 scripts/generate_pim_cold_warm_1x16_16x32.py

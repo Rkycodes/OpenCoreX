@@ -4,7 +4,13 @@ import csv
 import gzip
 import hashlib
 import json
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
 from run_gemm_large import ROOT, BUILD, RESULTS, compare_binary
+
+# This commit records the large-GEMM measurements and their measured sources.
+RECORDED_COMMIT = "11ac1d6e31ac3fe91556ba27c7deba53781e38ee"
 
 
 def read_csv(name):
@@ -15,7 +21,17 @@ def read_csv(name):
 def main():
     provenance = json.loads((RESULTS/"provenance.json").read_text())
     for name, digest in provenance["source_sha256"].items():
-        assert hashlib.sha256((ROOT/name).read_bytes()).hexdigest() == digest, name
+        current_digest = hashlib.sha256((ROOT / name).read_bytes()).hexdigest()
+        if current_digest == digest:
+            continue
+        if not name.startswith(("rtl/", "scripts/", "tb/")):
+            raise AssertionError(f"recorded input changed: {name}")
+        measured_source = subprocess.run(
+            ["git", "show", f"{RECORDED_COMMIT}:{name}"],
+            cwd=ROOT, check=True, stdout=subprocess.PIPE,
+        ).stdout
+        assert hashlib.sha256(measured_source).hexdigest() == digest, name
+        print(f"Verified historical source at {RECORDED_COMMIT[:7]}: {name}")
     rows, states, commands, traces = (read_csv(n) for n in ("programs.csv", "states.csv", "commands.csv", "traces.csv"))
     assert len(rows) == 60 and len(states) == 960 and len(commands) == 1920 and len(traces) == 12
     assert len(read_csv("baseline.csv")) == 12
@@ -54,17 +70,19 @@ def main():
     # altered bytes, rather than accepting a matching prefix or digest alone.
     words = array("I", [0, 0x80001000, 0x1010])
     raw = memoryview(words).cast("B").tobytes()
-    probe = BUILD/"audit_comparator.fetch.bin"
-    for bad in (raw[:-1], raw+b"\x00", bytes([raw[0]^1])+raw[1:]):
-        probe.write_bytes(bad)
-        try:
-            compare_binary(probe, words)
-        except AssertionError:
-            pass
-        else:
-            raise AssertionError("invalid trace accepted")
-    probe.write_bytes(raw)
-    assert compare_binary(probe, words) == hashlib.sha256(raw).hexdigest()
+    BUILD.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=BUILD) as scratch:
+        probe = Path(scratch) / "audit_comparator.fetch.bin"
+        for bad in (raw[:-1], raw+b"\x00", bytes([raw[0]^1])+raw[1:]):
+            probe.write_bytes(bad)
+            try:
+                compare_binary(probe, words)
+            except AssertionError:
+                pass
+            else:
+                raise AssertionError("invalid trace accepted")
+        probe.write_bytes(raw)
+        assert compare_binary(probe, words) == hashlib.sha256(raw).hexdigest()
     print("PASS: 60 recorded cases, 1920 row commands, trace/source SHA-256, counter formulae, state/cache accounting and binary rejection checks")
 
 

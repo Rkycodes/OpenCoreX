@@ -3,7 +3,7 @@ import csv
 from pathlib import Path
 import sys
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 try:
     import matplotlib
 except ModuleNotFoundError:

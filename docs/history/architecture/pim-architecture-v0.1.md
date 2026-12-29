@@ -5,11 +5,11 @@
 This document records the selected version-1 PIM architecture as of September
 24, 2026. Its original implementation plan is retained as a dated design
 decision. The 32-bit functional RTL is now implemented in
-[`rtl/pim/`](../../rtl/pim/) and integrated by
-[`opencorex_pim_subsystem.sv`](../../rtl/system/opencorex_pim_subsystem.sv).
-The implemented tests are under [`tb/pim/`](../../tb/pim/),
-[`tb/system/`](../../tb/system/), and
-[`tb/benchmarks/`](../../tb/benchmarks/). Proposed packed 8-bit D8 and
+[`rtl/pim/`](../../../rtl/pim/) and integrated by
+[`opencorex_pim_subsystem.sv`](../../../rtl/system/opencorex_pim_subsystem.sv).
+The implemented tests are under [`tb/pim/`](../../../tb/pim/),
+[`tb/system/`](../../../tb/system/), and
+[`tb/benchmarks/`](../../../tb/benchmarks/). Proposed packed 8-bit D8 and
 CIM variants remain separate research work.
 
 The detailed evaluation plan remains deferred until the next advisor meeting.

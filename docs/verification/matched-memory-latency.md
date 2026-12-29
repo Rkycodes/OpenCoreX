@@ -29,7 +29,7 @@ array index under -Wall; it was narrowed to its actual one-bit command selector,
 without suppressing the warning or changing a measurement assertion.
 
 See [measured tables, interpretation and plots](../evaluation/latency-results/README.md)
-and the [D8/SRAM-CIM/RRAM decision memo](../evaluation/d8-sram-cim-design-memo.md).
+and the [D8/SRAM-CIM/RRAM decision memo](../history/exploration/d8-sram-cim-design-memo.md).
 
 ## Exact validation commands run
 

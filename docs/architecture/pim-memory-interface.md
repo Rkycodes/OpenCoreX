@@ -311,7 +311,7 @@ The Phase 1 tests cover the following architectural properties:
 
 Phase 2 architecture decisions were completed through September 24, 2026.
 The full contract is maintained in
-[`pim-architecture-v0.1.md`](pim-architecture-v0.1.md). The decisions that
+[`pim-architecture-v0.1.md`](../history/architecture/pim-architecture-v0.1.md). The decisions that
 directly extend this Phase 1 transport are:
 
 - Version 1 uses an MMIO register page at `0x4000_0000`; no PIM-specific ISA

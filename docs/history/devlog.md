@@ -330,6 +330,6 @@ Key Observation: the CPU rereads the same 16-word vector once per output column,
 Reorganized RTL, testbenches, and architecture/verification/evaluation
 documents by subsystem. Updated verification source discovery and path
 references without changing RTL behavior, test expectations, or generated
-benchmark images. The root README and [documentation index](README.md) now
+benchmark images. The root README and [documentation index](../../README.md) now
 describe the implemented 32-bit PIM system and distinguish it from proposed
 packed 8-bit and CIM research.

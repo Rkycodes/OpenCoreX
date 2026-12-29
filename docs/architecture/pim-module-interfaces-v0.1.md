@@ -4,7 +4,7 @@
 
 This September 24, 2026 interface contract records the module boundaries and
 cycle-level behavior selected before the first functional PIM RTL. It
-supplements [`pim-architecture-v0.1.md`](pim-architecture-v0.1.md).
+supplements [`pim-architecture-v0.1.md`](../history/architecture/pim-architecture-v0.1.md).
 The modules are now implemented in [`rtl/pim/`](../../rtl/pim/) and
 [`rtl/system/`](../../rtl/system/); this document remains the dated
 interface specification. See the [system regression](../verification/pim-system-regression.md)

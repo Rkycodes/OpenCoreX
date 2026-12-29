@@ -16,4 +16,14 @@ A blocking command validates the descriptor, then computes one dot product per m
 
 The default top has 1,024 RAM words, a 16-word vector buffer, and up to 32 outputs per command. The CIFAR studies configure 128 vector words and up to 128 outputs per command. Larger workflows tile or chunk work in software.
 
-See the [MMIO and memory interface](mmio-memory.md) for the programming contract. The original [CPU](architecture-v0.1.md), [memory](memory-interface-v0.1.md), and [accelerator](pim-architecture-v0.1.md) designs document earlier decisions.
+See the [MMIO and memory interface](mmio-memory.md) for the programming contract. The original [CPU](../history/architecture/architecture-v0.1.md), [memory](../history/architecture/memory-interface-v0.1.md), and [accelerator](../history/architecture/pim-architecture-v0.1.md) designs document earlier decisions.
+
+## System and accelerator figures
+
+![System architecture](../../paper/figures/system.svg)
+
+![Accelerator datapath](../../paper/figures/accelerator.svg)
+
+These are the paper's evaluated architecture configurations; buffer and RAM parameters follow the workload. [System PDF](../../paper/figures/system.pdf) · [Accelerator PDF](../../paper/figures/accelerator.pdf) · [Historical design rationale](../history/README.md).
+
+Editable redraws: [System Draw.io](diagrams/opencorex-system.drawio) · [Accelerator Draw.io](diagrams/opencorex-accelerator.drawio). The paper exports above remain the canonical published figures.

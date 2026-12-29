@@ -90,4 +90,8 @@ v1 is the completed RTL research study. v1.x will focus on infrastructure and me
 
 OpenCoreX v1 was developed as an independent research project at the University of Virginia under the supervision of Professor Xiaoxuan Yang. The author gratefully acknowledges her guidance in architecture, experimental methodology, literature review, and interpretation of research findings.
 
-[License](LICENSE)
+## License
+
+OpenCoreX's original RTL, verification and benchmark code, scripts, and associated technical documentation are licensed under the [MIT License](LICENSE). Copyright (c) 2026 Robel Kidus Yaee.
+
+The research paper and its canonical figures in `paper/` (including rendered copies elsewhere in the repository) are excluded from the MIT license and are copyright Robel Kidus Yaee, 2026; all rights reserved. Third-party materials remain subject to their respective terms.

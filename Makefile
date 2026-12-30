@@ -2,12 +2,13 @@
 
 VERIFY_SCRIPT := ./scripts/verify.sh
 
-.PHONY: help latency-sweep diagnostics cold-warm lint test test-errors verify clean
+.PHONY: help latency-sweep diagnostics cold-warm lint test test-errors verify clean axi-ip-smoke
 
 help:
 	@echo "Verification:"
 	@echo "  make verify / lint / test / test-errors"
 	@echo "  make cold-warm / diagnostics / clean"
+	@echo "  make axi-ip-smoke (pinned PULP fabric test)"
 	@echo "Convolution:"
 	@echo "  make cifar-conv1-study"
 	@echo "  make conv1-study / conv1-audit / conv1-proof / conv1-plot"
@@ -40,6 +41,9 @@ test-errors:
 
 verify:
 	@$(VERIFY_SCRIPT) verify
+
+axi-ip-smoke:
+	@python3 scripts/run_axi_ip_smoke.py
 
 clean:
 	@$(VERIFY_SCRIPT) clean
